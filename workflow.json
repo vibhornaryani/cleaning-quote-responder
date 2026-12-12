@@ -1,0 +1,397 @@
+{
+  "name": "Cleaning | Quote Responder",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Get a cleaning quote in 60 seconds",
+        "formDescription": "Tell us about your space. You will get a price range by email right away.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Business name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Your name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Phone",
+              "fieldType": "text"
+            },
+            {
+              "fieldLabel": "City",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Building type",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Office"
+                  },
+                  {
+                    "option": "Medical / Dental"
+                  },
+                  {
+                    "option": "Gym / Studio"
+                  },
+                  {
+                    "option": "School / Daycare"
+                  },
+                  {
+                    "option": "Restaurant"
+                  },
+                  {
+                    "option": "Retail"
+                  },
+                  {
+                    "option": "Apartment common areas"
+                  },
+                  {
+                    "option": "Warehouse"
+                  },
+                  {
+                    "option": "Other"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Square feet (approx)",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Cleanings per week",
+              "fieldType": "dropdown",
+              "requiredField": true,
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "1"
+                  },
+                  {
+                    "option": "2"
+                  },
+                  {
+                    "option": "3"
+                  },
+                  {
+                    "option": "5"
+                  },
+                  {
+                    "option": "7"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Start date",
+              "fieldType": "date"
+            },
+            {
+              "fieldLabel": "Anything else?",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "responseMode": "onReceived",
+        "options": {
+          "appendAttribution": false,
+          "path": "cleaning-quote",
+          "respondWithOptions": {
+            "values": {
+              "respondWith": "text",
+              "formSubmittedText": "Thanks. Your price range is on its way to your inbox."
+            }
+          }
+        }
+      },
+      "id": "e8046277-e33c-4ee8-b9c0-e3c4f8fff771",
+      "name": "Quote Request Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        100
+      ],
+      "webhookId": "25fc9cba-0073-4352-aa08-f4226f02f609"
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "62dbf7d8-f4e1-4f41-be51-9166e1f259da",
+              "name": "company_name",
+              "value": "Sparkle Commercial Cleaning",
+              "type": "string"
+            },
+            {
+              "id": "e45cf125-ed54-4ab0-8004-cc71ca58d1d1",
+              "name": "owner_email",
+              "value": "owner@yourcleaningcompany.com",
+              "type": "string"
+            },
+            {
+              "id": "28b05be4-afc4-414f-9044-db1b154d1a44",
+              "name": "booking_link",
+              "value": "https://cal.com/your-company/walkthrough",
+              "type": "string"
+            },
+            {
+              "id": "952293bf-40bf-42e6-8f0e-5193df735a88",
+              "name": "rate_per_sqft_per_visit",
+              "value": "{\"Office\":0.02,\"Medical / Dental\":0.035,\"Gym / Studio\":0.03,\"School / Daycare\":0.025,\"Restaurant\":0.04,\"Retail\":0.02,\"Apartment common areas\":0.025,\"Warehouse\":0.012,\"Other\":0.025}",
+              "type": "string"
+            },
+            {
+              "id": "136c2f5c-ded1-4b3e-9af7-f9d486c722aa",
+              "name": "min_per_visit",
+              "value": 85,
+              "type": "number"
+            },
+            {
+              "id": "4019e117-4fc5-4881-93eb-5a4f812bb1c1",
+              "name": "min_sqft",
+              "value": 1500,
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "17ca068c-6568-4c1f-9e35-c30f994af993",
+      "name": "Rate Card",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Deterministic price range from the owner's rate card. The AI never sets numbers.\nconst rc = $('Rate Card').first().json;\nconst f = $('Quote Request Form').first().json;\nconst rates = JSON.parse(rc.rate_per_sqft_per_visit);\nconst type = f['Building type'] || 'Other';\nconst sqft = Math.max(Number(f['Square feet (approx)']) || 0, 0);\nconst visits = Number(String(f['Cleanings per week']).replace(/[^0-9]/g, '')) || 1;\nconst rate = rates[type] || rates['Other'];\nconst perVisit = Math.max(sqft * rate, Number(rc.min_per_visit));\nconst monthly = perVisit * visits * 4.33;\nconst round = (n) => Math.round(n / 25) * 25;\nconst fit = sqft >= Number(rc.min_sqft) ? 'good fit' : 'small job';\nreturn [{ json: {\n  company_name: rc.company_name, booking_link: rc.booking_link, owner_email: rc.owner_email,\n  name: f['Your name'], email: f['Email'], phone: f['Phone'] || '', business: f['Business name'],\n  city: f['City'], type, sqft, visits, start: f['Start date'] || '', notes: f['Anything else?'] || '',\n  monthly_low: round(monthly * 0.9), monthly_high: round(monthly * 1.15), fit,\n} }];\n"
+      },
+      "id": "637997da-bf21-4d10-9baa-9c5f9a96dc90",
+      "name": "Price the Job",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "hasOutputParser": true,
+        "text": "=Company: {{ $json.company_name }}\nProspect: {{ $json.name }} at {{ $json.business }}, {{ $json.city }}\nSpace: {{ $json.sqft }} sq ft {{ $json.type }}, {{ $json.visits }} cleanings a week, start {{ $json.start || \"not given\" }}\nNotes: {{ $json.notes || \"none\" }}\nPrice range: ${{ $json.monthly_low }} to ${{ $json.monthly_high }} a month\nWalkthrough link: {{ $json.booking_link }}",
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "You write the first reply from a commercial cleaning company to someone who just asked for a quote. Plain text, under 110 words, first name only, warm and direct. Say the monthly range exactly as given, say it firms up after a 15-minute walkthrough, mention one detail from their space or notes, and end with the walkthrough link. Never change or invent numbers, never promise anything not given, no em dashes, no exclamation marks. Sign off with the company name. Subject: short and specific, e.g. \"Your cleaning quote for Bright Dental\"."
+            }
+          ]
+        }
+      },
+      "id": "7b6149a0-99b4-47a5-9445-c22ef6c983d7",
+      "name": "Write the Reply",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        720,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "id": "c4da5932-ae13-4ffa-8513-f425e39d0dd7",
+      "name": "LLM",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        700,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"subject\":{\"type\":\"string\"},\"body\":{\"type\":\"string\"}},\"required\":[\"subject\",\"body\"]}"
+      },
+      "id": "4152e832-1917-444d-b644-e6d8a1ac66b3",
+      "name": "Email JSON",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        860,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Price the Job').first().json.email }}",
+        "subject": "={{ $json.output.subject }}",
+        "emailType": "text",
+        "message": "={{ $json.output.body }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $('Price the Job').first().json.company_name }}",
+          "replyTo": "={{ $('Price the Job').first().json.owner_email }}"
+        }
+      },
+      "id": "b753682f-1617-4b38-915f-f7ef8f64e7fa",
+      "name": "Email the Prospect",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        980,
+        20
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## Cleaning Quote Responder\nA prospect fills the form, gets a priced reply in under a minute, and the owner gets the lead with what was sent.\n\n**Prices come from the Rate Card (per sq ft per visit, by building type), never from the AI.** The AI only writes the wording.\n\n**Set up:** edit Rate Card, connect Gmail and an OpenAI key, share the form URL (path `/form/cleaning-quote`).",
+        "color": 5,
+        "width": 520,
+        "height": 300
+      },
+      "id": "d97b9b9b-6ada-40bb-b428-ee3f849d5f31",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        -380
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $('Price the Job').first().json.owner_email }}",
+        "subject": "=New quote request: {{ $('Price the Job').first().json.business }} ({{ $('Price the Job').first().json.fit }})",
+        "emailType": "text",
+        "message": "={{ $('Price the Job').first().json.name }} at {{ $('Price the Job').first().json.business }}, {{ $('Price the Job').first().json.city }}\nEmail: {{ $('Price the Job').first().json.email }}  Phone: {{ $('Price the Job').first().json.phone }}\n{{ $('Price the Job').first().json.sqft }} sq ft {{ $('Price the Job').first().json.type }}, {{ $('Price the Job').first().json.visits }}x a week, start {{ $('Price the Job').first().json.start }}\nQuoted: ${{ $('Price the Job').first().json.monthly_low }} to ${{ $('Price the Job').first().json.monthly_high }} a month\nNotes: {{ $('Price the Job').first().json.notes }}\n\nWhat they were sent:\n{{ $json.output.body }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "571ffd82-c0a0-430e-86c3-6de267d1ca6d",
+      "name": "Alert the Owner",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        980,
+        220
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Quote Request Form": {
+      "main": [
+        [
+          {
+            "node": "Rate Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rate Card": {
+      "main": [
+        [
+          {
+            "node": "Price the Job",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price the Job": {
+      "main": [
+        [
+          {
+            "node": "Write the Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the Reply": {
+      "main": [
+        [
+          {
+            "node": "Email the Prospect",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alert the Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write the Reply",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email JSON": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Write the Reply",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
